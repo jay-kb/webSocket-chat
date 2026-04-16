@@ -19,9 +19,13 @@ const io = new Server(httpServer, {
 const messageStore = createMessageStore({ limit: 200 });
 const userManager = createUserManager();
 
+function createMessageId() {
+  return `${Date.now()}-${Math.random()}`;
+}
+
 function createSystemMessage(content) {
   return {
-    id: `${Date.now()}-${Math.random()}`,
+    id: createMessageId(),
     nickname: '',
     content,
     timestamp: Date.now(),
@@ -37,14 +41,9 @@ io.on('connection', (socket) => {
       return;
     }
 
-    if (userManager.hasNickname(trimmed)) {
-      socket.emit('error', '该昵称已被使用');
-      return;
-    }
-
     const added = userManager.addUser(socket.id, trimmed);
     if (!added) {
-      socket.emit('error', '加入失败，请重试');
+      socket.emit('error', '该昵称已被使用');
       return;
     }
 
@@ -76,7 +75,7 @@ io.on('connection', (socket) => {
     }
 
     const message = {
-      id: `${Date.now()}-${Math.random()}`,
+      id: createMessageId(),
       nickname,
       content: trimmed,
       timestamp: Date.now(),
