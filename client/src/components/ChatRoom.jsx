@@ -1,6 +1,7 @@
 // client/src/components/ChatRoom.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSocket } from '../hooks/useSocket';
+import { getNicknameColor } from '../utils/colorHash';
 import NicknameModal from './NicknameModal';
 import MessageList from './MessageList';
 import MessageInput from './MessageInput';
@@ -11,7 +12,42 @@ export default function ChatRoom() {
   const [hasJoined, setHasJoined] = useState(false);
   const [messages, setMessages] = useState([]);
   const [users, setUsers] = useState([]);
+  const [myNickname, setMyNickname] = useState('');
   const [showUserPanel, setShowUserPanel] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(true);
+
+  // 页面加载时尝试从 localStorage 恢复昵称
+  useEffect(() => {
+    const saved = localStorage.getItem('chat-nickname');
+    if (saved) {
+      setMyNickname(saved);
+    } else {
+      setIsRestoring(false);
+    }
+  }, []);
+
+  // socket 连接成功后，如果有缓存昵称且未加入，自动加入
+  useEffect(() => {
+    if (connected && myNickname && !hasJoined) {
+      join(myNickname);
+    }
+  }, [connected, myNickname, hasJoined, join]);
+
+  // 成功加入后，结束恢复状态
+  useEffect(() => {
+    if (hasJoined) {
+      setIsRestoring(false);
+    }
+  }, [hasJoined]);
+
+  // 自动恢复失败时，结束恢复状态并清理缓存
+  useEffect(() => {
+    if (error && isRestoring) {
+      setIsRestoring(false);
+      localStorage.removeItem('chat-nickname');
+      setMyNickname('');
+    }
+  }, [error, isRestoring]);
 
   useEffect(() => {
     const handleInit = ({ history, users: userList }) => {
@@ -25,34 +61,24 @@ export default function ChatRoom() {
       setMessages((prev) => [...prev, message]);
     };
 
-    const handleUserJoined = ({ message }) => {
-      setMessages((prev) => [...prev, message]);
-    };
-
-    const handleUserLeft = ({ message }) => {
-      setMessages((prev) => [...prev, message]);
-    };
-
     const handleUserListUpdate = (userList) => {
       setUsers(userList);
     };
 
     on('init', handleInit);
     on('chat message', handleChatMessage);
-    on('user joined', handleUserJoined);
-    on('user left', handleUserLeft);
     on('user list update', handleUserListUpdate);
 
     return () => {
       off('init', handleInit);
       off('chat message', handleChatMessage);
-      off('user joined', handleUserJoined);
-      off('user left', handleUserLeft);
       off('user list update', handleUserListUpdate);
     };
   }, [on, off, setError]);
 
   const handleJoin = useCallback((nickname) => {
+    setMyNickname(nickname);
+    localStorage.setItem('chat-nickname', nickname);
     join(nickname);
   }, [join]);
 
@@ -72,7 +98,7 @@ export default function ChatRoom() {
         position: 'relative',
       }}
     >
-      {!hasJoined && <NicknameModal onSubmit={handleJoin} error={error} />}
+      {!hasJoined && !isRestoring && <NicknameModal onSubmit={handleJoin} error={error} />}
 
       {/* Header */}
       <div
@@ -89,6 +115,19 @@ export default function ChatRoom() {
       >
         <div style={{ fontWeight: 700, fontSize: 16, color: '#fff' }}>公开聊天大厅</div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          {myNickname && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: getNicknameColor(myNickname),
+                }}
+              />
+              <span style={{ fontSize: 13, color: '#fff' }}>{myNickname}</span>
+            </div>
+          )}
           <span style={{ fontSize: 13, color: connected ? '#a7f3d0' : '#fca5a5' }}>
             {connected ? `● ${users.length} 在线` : '● 已断开'}
           </span>
@@ -125,7 +164,7 @@ export default function ChatRoom() {
       )}
 
       {/* Messages */}
-      <MessageList messages={messages} />
+      <MessageList messages={messages} myNickname={myNickname} />
 
       {/* Input */}
       <MessageInput onSend={handleSend} disabled={!connected} />

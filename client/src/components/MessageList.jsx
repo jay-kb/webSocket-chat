@@ -2,12 +2,18 @@
 import React, { useRef, useEffect } from 'react';
 import { getNicknameColor } from '../utils/colorHash';
 
-function formatTime(timestamp) {
+function formatDateTime(timestamp) {
   const d = new Date(timestamp);
-  return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
 }
 
-export default function MessageList({ messages }) {
+export default function MessageList({ messages, myNickname }) {
   const bottomRef = useRef(null);
 
   useEffect(() => {
@@ -20,55 +26,84 @@ export default function MessageList({ messages }) {
         flex: 1,
         overflowY: 'auto',
         padding: '16px 20px',
-        lineHeight: 1.8,
+        lineHeight: 1.6,
         fontSize: 14,
       }}
     >
-      {messages.map((msg) => {
-        if (msg.type === 'system') {
+      {messages
+        .filter((msg) => msg.type !== 'system')
+        .map((msg) => {
+          const isSelf = msg.nickname === myNickname;
           return (
             <div
               key={msg.id}
               style={{
-                textAlign: 'center',
-                color: 'rgba(255,255,255,0.6)',
-                fontSize: 12,
-                margin: '8px 0',
+                display: 'flex',
+                justifyContent: isSelf ? 'flex-end' : 'flex-start',
+                marginBottom: 12,
               }}
             >
-              {formatTime(msg.timestamp)} {msg.content}
+              <div
+                style={{
+                  maxWidth: '75%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: isSelf ? 'flex-end' : 'flex-start',
+                  gap: 4,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontSize: 12,
+                  }}
+                >
+                  {!isSelf && (
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        color: getNicknameColor(msg.nickname),
+                      }}
+                    >
+                      {msg.nickname}
+                    </span>
+                  )}
+                  <span style={{ color: 'rgba(255,255,255,0.5)' }}>
+                    {formatDateTime(msg.timestamp)}
+                  </span>
+                  {isSelf && (
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        color: getNicknameColor(msg.nickname),
+                      }}
+                    >
+                      {msg.nickname}
+                    </span>
+                  )}
+                </div>
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: isSelf
+                      ? 'rgba(255,255,255,0.25)'
+                      : 'rgba(0,0,0,0.2)',
+                    color: 'rgba(255,255,255,0.95)',
+                    wordBreak: 'break-word',
+                    border: isSelf
+                      ? '1px solid rgba(255,255,255,0.3)'
+                      : '1px solid rgba(255,255,255,0.1)',
+                  }}
+                >
+                  {msg.content}
+                </div>
+              </div>
             </div>
           );
-        }
-
-        return (
-          <div
-            key={msg.id}
-            style={{
-              marginBottom: 4,
-              display: 'flex',
-              alignItems: 'baseline',
-              gap: 8,
-            }}
-          >
-            <span
-              style={{
-                fontWeight: 600,
-                color: getNicknameColor(msg.nickname),
-                flexShrink: 0,
-              }}
-            >
-              {msg.nickname}
-            </span>
-            <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, flexShrink: 0 }}>
-              {formatTime(msg.timestamp)}
-            </span>
-            <span style={{ color: 'rgba(255,255,255,0.95)', wordBreak: 'break-word' }}>
-              {msg.content}
-            </span>
-          </div>
-        );
-      })}
+        })}
       <div ref={bottomRef} />
     </div>
   );

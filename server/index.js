@@ -53,7 +53,6 @@ io.on('connection', (socket) => {
     });
 
     const joinMsg = createSystemMessage(`${trimmed} 加入了聊天室`);
-    messageStore.addMessage(joinMsg);
     socket.broadcast.emit('user joined', {
       nickname: trimmed,
       timestamp: joinMsg.timestamp,
@@ -90,7 +89,6 @@ io.on('connection', (socket) => {
     const nickname = userManager.removeUser(socket.id);
     if (nickname) {
       const leaveMsg = createSystemMessage(`${nickname} 离开了聊天室`);
-      messageStore.addMessage(leaveMsg);
       io.emit('user left', {
         nickname,
         timestamp: leaveMsg.timestamp,
